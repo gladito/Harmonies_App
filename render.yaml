@@ -10,5 +10,7 @@ services:
         value: demo
       - key: SERVER_ADDRESS
         value: 0.0.0.0
+      - key: PORT
+        value: "10000"
       - key: JAVA_TOOL_OPTIONS
-        value: "-Xms128m -Xmx300m -XX:MaxMetaspaceSize=120m -XX:+UseSerialGC -Djava.security.egd=file:/dev/./urandom"
+        value: "-Xms96m -Xmx256m -XX:MaxMetaspaceSize=112m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom"

@@ -1,5 +1,5 @@
 # ==============================================================================
-# Etapa 1: Compilación del ejecutable con Gradle 8.14 y JDK 17
+# Etapa 1: Compilación y extracción del ejecutable con Gradle 8.14 y JDK 17
 # ==============================================================================
 FROM gradle:8.14.3-jdk17 AS build
 WORKDIR /workspace
@@ -8,10 +8,12 @@ COPY build.gradle settings.gradle ./
 COPY src ./src
 
 RUN gradle bootJar -x test --no-daemon \
-    -Dorg.gradle.jvmargs="-Xmx384m -XX:MaxMetaspaceSize=192m"
+    -Dorg.gradle.jvmargs="-Xmx384m -XX:MaxMetaspaceSize=192m" \
+    && cp /workspace/build/libs/*.jar /workspace/harmony.jar \
+    && java -Djarmode=tools -jar /workspace/harmony.jar extract --destination /workspace/extracted
 
 # ==============================================================================
-# Etapa 2: Imagen liviana de ejecución (JRE 17) optimizada para Render Free (512 MB)
+# Etapa 2: Imagen liviana de ejecución (JRE 17) optimizada para Render Free (512 MB / 0.1 CPU)
 # ==============================================================================
 FROM eclipse-temurin:17-jre
 WORKDIR /app
@@ -19,14 +21,15 @@ WORKDIR /app
 # Directorios escribibles para la base H2 portable (perfil demo) y avatares subidos
 RUN mkdir -p /app/data/avatars
 
-COPY --from=build /workspace/build/libs/*.jar /app/harmony.jar
+COPY --from=build /workspace/extracted/lib ./lib
+COPY --from=build /workspace/extracted/harmony.jar ./harmony.jar
 
-# Configuración por defecto para Render (Opción A: perfil demo con DataSeeder automático)
+# Configuración para Render Free (puerto 10000 nativo de Render y arranque rápido C1)
 ENV SPRING_PROFILES_ACTIVE=demo
 ENV SERVER_ADDRESS=0.0.0.0
-ENV PORT=8080
-ENV JAVA_TOOL_OPTIONS="-Xms128m -Xmx300m -XX:MaxMetaspaceSize=120m -XX:+UseSerialGC -Djava.security.egd=file:/dev/./urandom"
+ENV PORT=10000
+ENV JAVA_TOOL_OPTIONS="-Xms96m -Xmx256m -XX:MaxMetaspaceSize=112m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom"
 
-EXPOSE 8080
+EXPOSE 10000
 
-ENTRYPOINT ["java", "-jar", "/app/harmony.jar"]
+ENTRYPOINT ["java", "-XX:TieredStopAtLevel=1", "-Xmx256m", "-jar", "/app/harmony.jar"]

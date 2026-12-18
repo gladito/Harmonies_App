@@ -648,9 +648,18 @@ public class DataSeeder implements CommandLineRunner {
         safeRate(elena, clara, 5);
     }
 
+    private String cachedDemoPasswordHash;
+
+    private String demoPasswordHash() {
+        if (cachedDemoPasswordHash == null) {
+            cachedDemoPasswordHash = passwordEncoder.encode("Harmony123");
+        }
+        return cachedDemoPasswordHash;
+    }
+
     private User ensureUser(String firstName, String lastName, LocalDate birthDate, String username, String email, String bio) {
         User user = userRepository.findByUsernameAndDeletedFalse(username).orElseGet(() -> {
-            User u = new User(firstName, lastName, birthDate, username, email, passwordEncoder.encode("Harmony123"));
+            User u = new User(firstName, lastName, birthDate, username, email, demoPasswordHash());
             return userRepository.save(u);
         });
         if (user.getProfile() != null && (user.getProfile().getBio() == null || user.getProfile().getBio().isBlank())) {
