@@ -30,4 +30,12 @@ input[type=file]{padding:8px;background:#0d0d0d;border:1px dashed var(--gold-dim
 .comment-card{background:#121212;border:1px solid #3d3316;border-left:3px solid var(--gold);border-radius:6px;padding:18px 20px;margin-bottom:14px}
 .comment-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .comment-body{margin:0;color:#e6e4dc;line-height:1.65;white-space:pre-wrap}
+.media-block{margin:14px 0}
+.embed-frame{width:100%;border:1px solid var(--gold-dim);border-radius:6px;overflow:hidden;background:#0a0a0a}
+.embed-frame iframe{display:block;width:100%;border:0}
+.embed-youtube iframe{aspect-ratio:16/9;height:auto;min-height:240px}
+.embed-soundcloud iframe{height:166px}
+.embed-spotify{border:0;background:transparent}
+.embed-spotify iframe{height:152px;border-radius:12px}
+.media-ext-link{display:inline-block;margin-top:6px;font-size:12px;color:#b8aa78}
 @media(max-width:760px){.cover{margin:-18px -18px 12px}.avatar-lg{width:76px;height:76px;min-width:76px;font-size:28px}.band-grid{grid-template-columns:1fr}}

@@ -39,6 +39,7 @@ class BetaFlowTests {
     @Autowired JobService jobs;
     @Autowired StateMovementService movements;
     @Autowired PaymentService payments;
+    @Autowired EmailService emails;
     @Autowired MockMvc mvc;
     User alice,bob,charlie;
     @BeforeEach void setup(){
@@ -454,54 +455,92 @@ class BetaFlowTests {
         assertEquals(PaymentStatus.CANCELLED,payments.findByReference(PaymentConceptType.JOB_CONTRACT,app2.getId()).orElseThrow().getStatus());
     }
     @Test void forgotPasswordRequiresVerifiedEmailBeforeResettingPassword()throws Exception{
-        MockHttpSession resetSession=new MockHttpSession();
+        // 0. Registering a new user sends a Welcome Email stored in /mailbox
+        mvc.perform(post("/register").with(csrf())
+                .param("firstName","Sofia")
+                .param("lastName","Vega")
+                .param("birthDate","1998-04-12")
+                .param("username","sofiavega98")
+                .param("email","sofiavega98@example.test")
+                .param("password","WelcomePass99"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login"));
+
+        var welcomeMails=emails.listEmails("sofiavega98@example.test");
+        assertEquals(1,welcomeMails.size());
+        assertEquals(EmailService.TYPE_WELCOME,welcomeMails.get(0).getEmailType());
+        assertTrue(welcomeMails.get(0).getSubject().contains("@sofiavega98"));
 
         // 1. Step 1 page renders
-        mvc.perform(get("/forgot-password").session(resetSession))
+        mvc.perform(get("/forgot-password"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("forgot-password/verify")));
 
-        // 2. Attempting to reset password without verifying email first is rejected
-        mvc.perform(post("/forgot-password/reset").session(resetSession).with(csrf())
+        // 2. Attempting to reset password without a valid token is rejected
+        mvc.perform(post("/forgot-password/reset").with(csrf())
+                .param("token","token-invalido")
                 .param("newPassword","NuevaClave99")
                 .param("confirmPassword","NuevaClave99"))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/forgot-password"))
             .andExpect(flash().attributeExists("forgotError"));
 
-        // 3. Unregistered email is rejected and does not unlock Step 2
-        mvc.perform(post("/forgot-password/verify").session(resetSession).with(csrf())
+        // 3. Unregistered email is rejected and sends no reset email
+        mvc.perform(post("/forgot-password/verify").with(csrf())
                 .param("email","inexistente@example.test"))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/forgot-password"))
             .andExpect(flash().attributeExists("forgotError"));
-        assertNull(resetSession.getAttribute("resetEmail"));
+        assertTrue(emails.listEmails("inexistente@example.test").isEmpty());
 
-        // 4. Registered email unlocks Step 2
-        mvc.perform(post("/forgot-password/verify").session(resetSession).with(csrf())
+        // 4. Registered email generates single-use token and sends recovery email with link
+        mvc.perform(post("/forgot-password/verify").with(csrf())
                 .param("email",alice.getEmail()))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/forgot-password"))
             .andExpect(flash().attributeExists("forgotSuccess"));
-        assertEquals(alice.getEmail(),resetSession.getAttribute("resetEmail"));
 
-        // 5. Mismatched or weak password in Step 2 is rejected while keeping verified email
-        mvc.perform(post("/forgot-password/reset").session(resetSession).with(csrf())
+        var aliceMails=emails.listEmails(alice.getEmail());
+        assertEquals(1,aliceMails.size());
+        assertEquals(EmailService.TYPE_PASSWORD_RESET,aliceMails.get(0).getEmailType());
+        String actionUrl=aliceMails.get(0).getActionUrl();
+        assertNotNull(actionUrl);
+        assertTrue(actionUrl.startsWith("/forgot-password/reset?token="));
+        String token=actionUrl.substring("/forgot-password/reset?token=".length());
+
+        // Mailbox page renders the sent email and reset link
+        mvc.perform(get("/mailbox").param("email",alice.getEmail()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString(token)));
+
+        // Opening the link from the email renders Step 2 form
+        mvc.perform(get("/forgot-password/reset").param("token",token))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("newPassword")));
+
+        // 5. Mismatched password keeps token PENDING and redirects back to the token form
+        mvc.perform(post("/forgot-password/reset").with(csrf())
+                .param("token",token)
                 .param("newPassword","NuevaClave99")
                 .param("confirmPassword","OtraClave99"))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/forgot-password"))
+            .andExpect(redirectedUrl("/forgot-password/reset?token="+token))
             .andExpect(flash().attributeExists("forgotError"));
-        assertEquals(alice.getEmail(),resetSession.getAttribute("resetEmail"));
 
-        // 6. Valid new password updates account and allows logging in with the new password
-        mvc.perform(post("/forgot-password/reset").session(resetSession).with(csrf())
+        // 6. Valid new password updates account, marks token USED, and prevents reusing the same link
+        mvc.perform(post("/forgot-password/reset").with(csrf())
+                .param("token",token)
                 .param("newPassword","NuevaClave99")
                 .param("confirmPassword","NuevaClave99"))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/login"))
             .andExpect(flash().attributeExists("loginSuccess"));
-        assertNull(resetSession.getAttribute("resetEmail"));
+
+        // Reusing the single-use token is rejected
+        mvc.perform(get("/forgot-password/reset").param("token",token))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/forgot-password"))
+            .andExpect(flash().attributeExists("forgotError"));
 
         mvc.perform(post("/login").with(csrf())
                 .param("email",alice.getEmail())
@@ -554,5 +593,66 @@ class BetaFlowTests {
         // Blocking removes follow relationship
         community.block(alice.getId(),bob.getId(),true);
         assertFalse(community.following(bob.getId(),alice.getId()));
+    }
+    @Test void optionalPostAudioAndEmbeddedPlatformsRenderProperly()throws Exception{
+        Long bandId=createBand();
+        var session=login(alice);
+
+        // 1. Personal text-only post (empty audioUrl)
+        var textOnly=new PostCreateRequestDto();
+        textOnly.setTitle("Buscamos tecladista para fecha en vivo");
+        textOnly.setDescription("Tocamos este sábado en San Telmo, escriban por acá.");
+        textOnly.setAudioUrl("   ");
+        textOnly.setVisibility(Visibility.PUBLIC);
+        var pText=posts.createPost(alice.getId(),textOnly);
+        assertNull(pText.getAudioUrl());
+        assertFalse(pText.isHasMedia());
+
+        // 2. Band text-only post via HTTP
+        mvc.perform(post("/bands/"+bandId+"/posts").session(session).with(csrf())
+                .param("title","Anuncio de ensayo")
+                .param("description","Cambiamos horario al jueves")
+                .param("audioUrl","")
+                .param("visibility","PUBLIC"))
+            .andExpect(status().is3xxRedirection());
+
+        // 3. YouTube, SoundCloud, and Spotify embeds
+        var ytDto=new PostCreateRequestDto();
+        ytDto.setTitle("Sesión en YouTube");
+        ytDto.setAudioUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&ab_channel=Test");
+        var pYt=posts.createPost(alice.getId(),ytDto);
+        assertEquals("YOUTUBE",pYt.getMediaKind());
+        assertEquals("https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0",pYt.getEmbedUrl());
+
+        var scDto=new PostCreateRequestDto();
+        scDto.setTitle("Track en SoundCloud");
+        scDto.setAudioUrl("https://soundcloud.com/forss/flickermood");
+        var pSc=posts.createPost(alice.getId(),scDto);
+        assertEquals("SOUNDCLOUD",pSc.getMediaKind());
+        assertTrue(pSc.getEmbedUrl().startsWith("https://w.soundcloud.com/player/?url="));
+
+        var spDto=new PostCreateRequestDto();
+        spDto.setTitle("Single en Spotify");
+        spDto.setAudioUrl("https://open.spotify.com/intl-es/track/4PTG3Z6ehGkBFwjybzWkR8?si=1234");
+        var pSp=posts.createPost(alice.getId(),spDto);
+        assertEquals("SPOTIFY",pSp.getMediaKind());
+        assertEquals("https://open.spotify.com/embed/track/4PTG3Z6ehGkBFwjybzWkR8?utm_source=generator&theme=0",pSp.getEmbedUrl());
+
+        em.flush();
+
+        var textHtml=mvc.perform(get("/posts/"+pText.getId()).session(session))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertFalse(textHtml.contains("<audio"));
+        assertFalse(textHtml.contains("<iframe"));
+
+        mvc.perform(get("/posts/"+pYt.getId()).session(session))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0")));
+        mvc.perform(get("/posts/"+pSc.getId()).session(session))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("w.soundcloud.com/player/")));
+        mvc.perform(get("/posts/"+pSp.getId()).session(session))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("open.spotify.com/embed/track/4PTG3Z6ehGkBFwjybzWkR8")));
     }
 }

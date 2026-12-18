@@ -5,11 +5,13 @@ import com.example.demo.Dtos.Auth.AuthRegisterRequestDto;
 import com.example.demo.Dtos.Auth.PasswordChangeRequestDto;
 import com.example.demo.Dtos.Auth.ProfileUpdateRequestDto;
 import com.example.demo.Models.Group;
+import com.example.demo.Models.PasswordResetToken;
 import com.example.demo.Models.User;
 import com.example.demo.Services.AuthService;
 import com.example.demo.Services.StateMovementService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -31,6 +33,15 @@ public class AuthController {
     public AuthController(AuthService authService, StateMovementService movementService) {
         this.authService = authService;
         this.movementService = movementService;
+    }
+
+    private String resolveBaseUrl(HttpServletRequest req) {
+        int port = req.getServerPort();
+        boolean standardPort = ("http".equalsIgnoreCase(req.getScheme()) && port == 80)
+                || ("https".equalsIgnoreCase(req.getScheme()) && port == 443);
+        return req.getScheme() + "://" + req.getServerName()
+                + (standardPort ? "" : ":" + port)
+                + req.getContextPath();
     }
 
     @ModelAttribute("loginForm")
@@ -76,54 +87,68 @@ public class AuthController {
     }
 
     @GetMapping("/forgot-password")
-    public String showForgotPassword(@RequestParam(defaultValue = "false") boolean changeEmail,
-                                     HttpSession session,
-                                     Model model) {
+    public String showForgotPassword(HttpSession session) {
         if (session.getAttribute("userId") != null) {
             return "redirect:/home";
         }
-        if (changeEmail) {
-            session.removeAttribute("resetEmail");
-            session.removeAttribute("resetUsername");
-        }
-        model.addAttribute("verifiedEmail", session.getAttribute("resetEmail"));
-        model.addAttribute("verifiedUsername", session.getAttribute("resetUsername"));
         return "forgot-password";
     }
 
-    @PostMapping("/forgot-password/verify")
-    public String verifyForgotEmail(@RequestParam String email,
-                                    HttpSession session,
-                                    RedirectAttributes redirectAttributes) {
+    @PostMapping({"/forgot-password/verify", "/forgot-password/send"})
+    public String sendForgotEmail(@RequestParam String email,
+                                  HttpServletRequest request,
+                                  RedirectAttributes redirectAttributes) {
         try {
-            User user = authService.verifyEmailForPasswordReset(email);
-            session.setAttribute("resetEmail", user.getEmail());
-            session.setAttribute("resetUsername", user.getUsername());
+            PasswordResetToken resetToken = authService.requestPasswordResetEmail(email, resolveBaseUrl(request));
+            User user = resetToken.getUser();
             redirectAttributes.addFlashAttribute("forgotSuccess",
-                    "Email verificado para la cuenta @" + user.getUsername() + ". Ahora ingresa tu nueva contraseña.");
+                    "Te enviamos un correo a " + user.getEmail() + " con el enlace para cambiar tu contraseña (válido por 30 minutos).");
+            redirectAttributes.addFlashAttribute("emailSentTo", user.getEmail());
         } catch (RuntimeException ex) {
-            session.removeAttribute("resetEmail");
-            session.removeAttribute("resetUsername");
             redirectAttributes.addFlashAttribute("forgotError", ex.getMessage());
         }
         return "redirect:/forgot-password";
     }
 
-    @PostMapping("/forgot-password/reset")
-    public String resetForgotPassword(@RequestParam String newPassword,
-                                      @RequestParam String confirmPassword,
-                                      HttpSession session,
-                                      RedirectAttributes redirectAttributes) {
-        String verifiedEmail = (String) session.getAttribute("resetEmail");
+    @GetMapping("/forgot-password/reset")
+    public String showResetPasswordByToken(@RequestParam(required = false) String token,
+                                           HttpSession session,
+                                           Model model,
+                                           RedirectAttributes redirectAttributes) {
+        if (session.getAttribute("userId") != null) {
+            return "redirect:/home";
+        }
         try {
-            User updated = authService.resetPasswordByVerifiedEmail(verifiedEmail, newPassword, confirmPassword);
-            session.removeAttribute("resetEmail");
-            session.removeAttribute("resetUsername");
+            PasswordResetToken validToken = authService.validateResetToken(token);
+            model.addAttribute("resetToken", validToken.getToken());
+            model.addAttribute("verifiedEmail", validToken.getUser().getEmail());
+            model.addAttribute("verifiedUsername", validToken.getUser().getUsername());
+            return "forgot-password";
+        } catch (RuntimeException ex) {
+            redirectAttributes.addFlashAttribute("forgotError", ex.getMessage());
+            return "redirect:/forgot-password";
+        }
+    }
+
+    @PostMapping("/forgot-password/reset")
+    public String resetForgotPassword(@RequestParam(required = false) String token,
+                                      @RequestParam String newPassword,
+                                      @RequestParam String confirmPassword,
+                                      RedirectAttributes redirectAttributes) {
+        try {
+            User updated = authService.resetPasswordWithToken(token, newPassword, confirmPassword);
             redirectAttributes.addFlashAttribute("loginSuccess",
-                    "Contraseña actualizada para " + updated.getUsername() + ". Ya puedes iniciar sesión con tu nueva clave.");
+                    "Contraseña actualizada para @" + updated.getUsername() + ". Ya podés iniciar sesión con tu nueva clave.");
             return "redirect:/login";
         } catch (RuntimeException ex) {
             redirectAttributes.addFlashAttribute("forgotError", ex.getMessage());
+            if (token != null && !token.isBlank()) {
+                try {
+                    authService.validateResetToken(token);
+                    return "redirect:/forgot-password/reset?token=" + token.trim();
+                } catch (RuntimeException ignored) {
+                }
+            }
             return "redirect:/forgot-password";
         }
     }
@@ -138,10 +163,13 @@ public class AuthController {
 
     @PostMapping("/register")
     public String processRegister(@ModelAttribute("registerForm") AuthRegisterRequestDto registerForm,
+                                  HttpServletRequest request,
                                   RedirectAttributes redirectAttributes) {
         try {
-            User user = authService.register(registerForm);
-            redirectAttributes.addFlashAttribute("registerSuccess", "Cuenta creada para " + user.getUsername() + ". Ahora puedes iniciar sesión.");
+            User user = authService.register(registerForm, resolveBaseUrl(request));
+            redirectAttributes.addFlashAttribute("registerSuccess",
+                    "Cuenta creada para @" + user.getUsername() + " y correo de bienvenida enviado a " + user.getEmail() + ".");
+            redirectAttributes.addFlashAttribute("registeredEmail", user.getEmail());
             return "redirect:/login";
         } catch (RuntimeException ex) {
             movementService.recordSystemError(null, "POST /register", ex.getClass().getSimpleName(), ex.getMessage());

@@ -1,1 +1,24 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><body><nav th:fragment="nav"><a class="brand" th:href="@{/home}">𝄞 HARMONY</a><div class="nav-links"><a th:href="@{/home}" th:text="#{nav.feed}">Feed</a><a th:href="@{/people}" th:text="#{nav.people}">Músicos</a><a th:href="@{/groups}" th:text="#{nav.bands}">Mis bandas</a><a th:href="@{/groups/explore}" th:text="#{nav.explore}">Explorar bandas</a><a th:href="@{/studios}" th:text="#{nav.studios}">Salas</a><a th:href="@{/jobs}" th:text="#{nav.jobs}">Trabajos</a><a th:href="@{/payments}" th:text="#{nav.payments}">Pagos</a><a th:if="${session.isAdmin}" th:href="@{/movements}" th:text="#{nav.movements}">Movimientos</a><a th:href="@{/profile}" th:text="#{nav.profile}">Mi perfil</a><a th:href="@{/home(lang='es')}" lang="es" aria-label="Español">ES</a><a th:href="@{/home(lang='en')}" lang="en" aria-label="English">EN</a><form th:action="@{/logout}" method="post"><button th:text="#{nav.logout}">Salir</button></form></div><script defer th:src="@{/js/harmony.js}"></script></nav></body></html>
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><body>
+<nav th:fragment="nav"><a class="brand" th:href="@{/home}">𝄞 HARMONY</a><div class="nav-links"><a th:href="@{/home}" th:text="#{nav.feed}">Feed</a><a th:href="@{/people}" th:text="#{nav.people}">Músicos</a><a th:href="@{/groups}" th:text="#{nav.bands}">Mis bandas</a><a th:href="@{/groups/explore}" th:text="#{nav.explore}">Explorar bandas</a><a th:href="@{/studios}" th:text="#{nav.studios}">Salas</a><a th:href="@{/jobs}" th:text="#{nav.jobs}">Trabajos</a><a th:href="@{/payments}" th:text="#{nav.payments}">Pagos</a><a th:if="${session.isAdmin}" th:href="@{/movements}" th:text="#{nav.movements}">Movimientos</a><a th:href="@{/profile}" th:text="#{nav.profile}">Mi perfil</a><a th:href="@{/home(lang='es')}" lang="es" aria-label="Español">ES</a><a th:href="@{/home(lang='en')}" lang="en" aria-label="English">EN</a><form th:action="@{/logout}" method="post"><button th:text="#{nav.logout}">Salir</button></form></div><script defer th:src="@{/js/harmony.js}"></script></nav>
+
+<div th:fragment="mediaPlayer(item)" th:if="${item != null and item.hasMedia}" class="media-block">
+  <div th:if="${item.mediaKind == 'YOUTUBE'}" class="embed-frame embed-youtube">
+    <iframe th:src="${item.embedUrl}" title="YouTube player" loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen></iframe>
+  </div>
+  <div th:if="${item.mediaKind == 'SOUNDCLOUD'}" class="embed-frame embed-soundcloud">
+    <iframe th:src="${item.embedUrl}" title="SoundCloud player" loading="lazy" allow="autoplay"></iframe>
+  </div>
+  <div th:if="${item.mediaKind == 'SPOTIFY'}" class="embed-frame embed-spotify">
+    <iframe th:src="${item.embedUrl}" title="Spotify player" loading="lazy"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+  </div>
+  <audio th:if="${item.mediaKind == 'AUDIO'}" controls preload="none" th:src="${item.embedUrl}"
+         th:text="#{audio.unsupported}">Tu navegador no puede reproducir este audio.</audio>
+  <a th:if="${item.audioUrl != null and !#strings.startsWith(item.audioUrl, '/')}"
+     class="media-ext-link" th:href="${item.audioUrl}" target="_blank" rel="noopener noreferrer"
+     th:text="#{post.openExternal}">Abrir enlace original ↗</a>
+</div>
+</body></html>

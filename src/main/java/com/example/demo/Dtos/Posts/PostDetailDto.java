@@ -102,6 +102,18 @@ public class PostDetailDto {
         this.audioUrl = audioUrl;
     }
 
+    public boolean isHasMedia() {
+        return com.example.demo.Models.MediaEmbedHelper.resolve(audioUrl).hasMedia();
+    }
+
+    public String getMediaKind() {
+        return com.example.demo.Models.MediaEmbedHelper.resolve(audioUrl).kind();
+    }
+
+    public String getEmbedUrl() {
+        return com.example.demo.Models.MediaEmbedHelper.resolve(audioUrl).embedUrl();
+    }
+
     public Integer getDurationInSeconds() {
         return durationInSeconds;
     }

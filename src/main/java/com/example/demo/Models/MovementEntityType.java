@@ -6,5 +6,6 @@ public enum MovementEntityType {
     JOB_APPLICATION,
     JOB_POSTING,
     STUDIO_BOOKING,
-    PAYMENT
+    PAYMENT,
+    PASSWORD_RESET
 }

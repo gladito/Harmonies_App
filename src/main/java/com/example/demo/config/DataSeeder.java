@@ -21,6 +21,20 @@ public class DataSeeder implements CommandLineRunner {
     @PersistenceContext
     private EntityManager em;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private javax.sql.DataSource dataSource;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.demo.Services.EmailService emailService;
+
+    @jakarta.annotation.PostConstruct
+    void relaxLegacyH2PostAudioConstraint() {
+        try (var conn = dataSource.getConnection(); var st = conn.createStatement()) {
+            try { st.execute("ALTER TABLE `posts` ALTER COLUMN `audio_url` VARCHAR(500) NULL"); } catch (Exception ignored) {}
+            try { st.execute("ALTER TABLE `posts` MODIFY COLUMN `audio_url` VARCHAR(500) NULL"); } catch (Exception ignored) {}
+        } catch (Exception ignored) {}
+    }
+
     private final CommunityService community;
     private final com.example.demo.Services.StudioService studioService;
     private final com.example.demo.Services.JobService jobService;
@@ -82,6 +96,12 @@ public class DataSeeder implements CommandLineRunner {
         ensurePasswordsSplitAcrossTwoTables();
         if (em.createQuery("select count(f) from UserFollow f", Long.class).getSingleResult() == 0) {
             seedSampleFollows();
+        }
+        if (em.createQuery("select count(e) from SentEmail e", Long.class).getSingleResult() == 0) {
+            User gladito = demoUser("gladito");
+            if (gladito != null && emailService != null) {
+                emailService.sendWelcomeEmail(gladito, "http://127.0.0.1:8080");
+            }
         }
     }
 

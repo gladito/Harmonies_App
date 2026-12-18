@@ -42,13 +42,13 @@
             <a class="pill" th:each="label : ${post.tags}" th:href="@{/home(tag=${label})}" th:text="|#${label}|"></a>
         </div>
 
-        <div class="audio-deck">
+        <div class="audio-deck" th:if="${post.hasMedia}">
             <div class="audio-deck-head">
                 <strong style="color:var(--gold);letter-spacing:1px;" th:text="#{post.listenDemo}">Escucha la demo:</strong>
                 <span class="pill" th:if="${post.durationInSeconds != null}"
                       th:text="#{post.duration(${post.durationInSeconds})}"></span>
             </div>
-            <audio controls preload="none" th:src="${post.audioUrl}" th:text="#{audio.unsupported}"></audio>
+            <div th:replace="~{fragments :: mediaPlayer(${post})}"></div>
         </div>
 
         <div class="actions" style="justify-content:space-between;margin-top:16px;">

@@ -22,7 +22,7 @@
     </div>
   </div>
 </section>
-<div class="layout"><section><h2 th:text="#{profile.posts}">Publicaciones</h2><div class="card" th:if="${#lists.isEmpty(posts)}" th:text="#{posts.empty}">Todavía no hay publicaciones visibles.</div><article class="card" th:each="p : ${posts}"><h3><a th:href="@{|/posts/${p.id}|}" th:text="${p.title}"></a></h3><p th:text="${p.description}"></p><audio controls preload="none" th:src="${p.audioUrl}"></audio></article></section>
+<div class="layout"><section><h2 th:text="#{profile.posts}">Publicaciones</h2><div class="card" th:if="${#lists.isEmpty(posts)}" th:text="#{posts.empty}">Todavía no hay publicaciones visibles.</div><article class="card" th:each="p : ${posts}"><h3><a th:href="@{|/posts/${p.id}|}" th:text="${p.title}"></a></h3><p th:text="${p.description}"></p><div th:replace="~{fragments :: mediaPlayer(${p})}"></div></article></section>
 <aside>
 <div class="card">
   <h3 style="margin-top:0;" th:text="|#{follow.followersHeading} (${follow.followersCount})|">Seguidores</h3>

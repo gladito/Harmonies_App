@@ -30,7 +30,7 @@
   <h2><a th:href="@{|/posts/${post.id}|}" th:text="${post.title}"></a></h2>
   <p th:text="${post.description}"></p>
   <div class="actions"><a class="pill" th:each="label : ${post.tags}" th:href="@{/home(tag=${label},following=${onlyFollowing})}" th:text="${label}"></a></div>
-  <audio controls preload="none" th:src="${post.audioUrl}" th:text="#{audio.unsupported}">Tu navegador no puede reproducir este audio.</audio>
+  <div th:replace="~{fragments :: mediaPlayer(${post})}"></div>
   <form class="actions" th:action="@{|/posts/${post.id}/reaction|}" method="post"><button name="value" value="1" th:classappend="${reactions[post.id].mine == 1} ? 'active'" th:text="#{reaction.likes(${reactions[post.id].likes})}"></button><button name="value" value="-1" th:classappend="${reactions[post.id].mine == -1} ? 'active'" th:text="#{reaction.dislikes(${reactions[post.id].dislikes})}"></button><button th:if="${reactions[post.id].mine != 0}" name="value" value="0" th:text="#{reaction.remove}">Retirar</button><a th:href="@{|/posts/${post.id}|}" th:text="#{home.comments}">Comentarios →</a></form>
 </article>
 <div class="actions"><a class="btn" th:if="${page > 0}" th:href="@{/home(page=${page - 1},tag=${tag},following=${onlyFollowing})}" th:text="#{page.previous}">← Anterior</a><span class="muted" th:text="#{page.number(${page + 1})}"></span><a class="btn" th:if="${hasMore}" th:href="@{/home(page=${page + 1},tag=${tag},following=${onlyFollowing})}" th:text="#{page.next}">Siguiente →</a></div></section>

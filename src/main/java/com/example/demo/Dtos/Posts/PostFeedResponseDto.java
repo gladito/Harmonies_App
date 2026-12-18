@@ -9,6 +9,9 @@ public class PostFeedResponseDto {
     private String authorAvatarUrl; private String bandAvatarUrl;
     public Long getAuthorId(){return authorId;} public void setAuthorId(Long id){authorId=id;}
     public String getAudioUrl(){return audioUrl;} public void setAudioUrl(String s){audioUrl=s;}
+    public boolean isHasMedia(){return com.example.demo.Models.MediaEmbedHelper.resolve(audioUrl).hasMedia();}
+    public String getMediaKind(){return com.example.demo.Models.MediaEmbedHelper.resolve(audioUrl).kind();}
+    public String getEmbedUrl(){return com.example.demo.Models.MediaEmbedHelper.resolve(audioUrl).embedUrl();}
     public String getBandName(){return bandName;} public void setBandName(String s){bandName=s;}
     public String getAuthorAvatarUrl(){return authorAvatarUrl;} public void setAuthorAvatarUrl(String s){authorAvatarUrl=s;}
     public String getBandAvatarUrl(){return bandAvatarUrl;} public void setBandAvatarUrl(String s){bandAvatarUrl=s;}

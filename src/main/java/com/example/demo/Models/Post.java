@@ -11,7 +11,7 @@ import java.util.Set;
 @Table(name = "posts")
 public class Post extends Content {
 
-    @Column(nullable = false)
+    @Column(length = 500)
     private String audioUrl;
 
     @Column
@@ -47,9 +47,21 @@ public class Post extends Content {
 
     public Post(String title, String description, Visibility visibility, String audioUrl, Integer durationInSeconds, User author) {
         super(title, description, visibility);
-        this.audioUrl = Objects.requireNonNull(audioUrl, "audioUrl es obligatorio");
+        this.audioUrl = (audioUrl == null || audioUrl.isBlank()) ? null : audioUrl.trim();
         this.durationInSeconds = durationInSeconds;
         this.author = Objects.requireNonNull(author, "author es obligatorio");
+    }
+
+    public boolean isHasMedia() {
+        return MediaEmbedHelper.resolve(this.audioUrl).hasMedia();
+    }
+
+    public String getMediaKind() {
+        return MediaEmbedHelper.resolve(this.audioUrl).kind();
+    }
+
+    public String getEmbedUrl() {
+        return MediaEmbedHelper.resolve(this.audioUrl).embedUrl();
     }
 
     public String getAudioUrl() {

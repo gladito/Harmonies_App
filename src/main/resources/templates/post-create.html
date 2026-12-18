@@ -28,8 +28,9 @@
             <label for="description" th:text="#{band.description}">Descripción</label>
             <textarea id="description" th:field="*{description}" maxlength="500"></textarea>
 
-            <label for="audioUrl" th:text="#{post.audioUrl}">URL del audio</label>
-            <input id="audioUrl" type="text" th:field="*{audioUrl}" placeholder="https://..." required>
+            <label for="audioUrl" th:text="#{post.audioUrl}">Enlace de canción (opcional)</label>
+            <small class="muted" style="display:block;margin-bottom:4px;" th:text="#{post.audioHelp}">Podés pegar un link de YouTube, SoundCloud, Spotify o audio directo (.mp3/.wav), o dejarlo vacío para publicar solo texto.</small>
+            <input id="audioUrl" type="text" th:field="*{audioUrl}" maxlength="500" th:placeholder="#{post.audioPlaceholder}">
 
             <label for="durationInSeconds" th:text="#{post.durationSeconds}">Duración (segundos)</label>
             <input id="durationInSeconds" type="number" th:field="*{durationInSeconds}" min="0" placeholder="180">

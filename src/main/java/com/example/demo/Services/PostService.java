@@ -65,19 +65,20 @@ public class PostService {
         if (request.getTitle() == null || request.getTitle().isBlank()) {
             throw new IllegalArgumentException("El título es obligatorio.");
         }
-        if (request.getAudioUrl() == null || request.getAudioUrl().isBlank()) {
-            throw new IllegalArgumentException("La URL del audio es obligatoria.");
-        }
 
         User author = userRepository.findByIdAndDeletedFalse(authorId)
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró el autor."));
 
-        validatePost(request.getTitle(), request.getDescription(), request.getAudioUrl(), request.getDurationInSeconds(), request.getVisibility());
+        String normalizedAudioUrl = (request.getAudioUrl() == null || request.getAudioUrl().isBlank())
+                ? null
+                : request.getAudioUrl().trim();
+
+        validatePost(request.getTitle(), request.getDescription(), normalizedAudioUrl, request.getDurationInSeconds(), request.getVisibility());
         Post post = new Post(
                 request.getTitle(),
                 request.getDescription(),
                 request.getVisibility() != null ? request.getVisibility() : Visibility.PUBLIC,
-                request.getAudioUrl(),
+                normalizedAudioUrl,
                 request.getDurationInSeconds(),
                 author
         );
@@ -106,16 +107,17 @@ public class PostService {
         if (request.getTitle() == null || request.getTitle().isBlank()) {
             throw new IllegalArgumentException("El título es obligatorio.");
         }
-        if (request.getAudioUrl() == null || request.getAudioUrl().isBlank()) {
-            throw new IllegalArgumentException("La URL del audio es obligatoria.");
-        }
 
-        validatePost(request.getTitle(), request.getDescription(), request.getAudioUrl(), request.getDurationInSeconds(), request.getVisibility());
+        String normalizedAudioUrl = (request.getAudioUrl() == null || request.getAudioUrl().isBlank())
+                ? null
+                : request.getAudioUrl().trim();
+
+        validatePost(request.getTitle(), request.getDescription(), normalizedAudioUrl, request.getDurationInSeconds(), request.getVisibility());
         applyTags(post,request.getTags());
         post.setTitle(request.getTitle());
         if(post.getBand()!=null) community.publishingBand(post.getBand().getId(),authorId);
         post.setDescription(request.getDescription());
-        post.setAudioUrl(request.getAudioUrl());
+        post.setAudioUrl(normalizedAudioUrl);
         post.setDurationInSeconds(request.getDurationInSeconds());
         post.setVisibility(request.getVisibility() != null ? request.getVisibility() : Visibility.PUBLIC);
 
@@ -230,8 +232,15 @@ public class PostService {
     private void validatePost(String title,String description,String url,Integer duration,Visibility visibility) {
         if(title.length()>120 || description!=null && description.length()>500 || duration!=null && duration<0)
             throw new IllegalArgumentException("Revisá título, descripción y duración");
-        try { var uri=java.net.URI.create(url); if(!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null || url.length()>255)throw new IllegalArgumentException(); }
-        catch(RuntimeException ex){throw new IllegalArgumentException("Usá un enlace HTTPS válido de hasta 255 caracteres");}
+        if(url != null && !url.isBlank() && !"/demo-tone.wav".equals(url)) {
+            try {
+                var uri=java.net.URI.create(url);
+                if(!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null || url.length()>500)
+                    throw new IllegalArgumentException();
+            } catch(RuntimeException ex) {
+                throw new IllegalArgumentException("Usá un enlace HTTPS válido (YouTube, SoundCloud, Spotify o audio directo) de hasta 500 caracteres");
+            }
+        }
         if(visibility==Visibility.FOLLOWERS)throw new IllegalArgumentException("Por ahora elegí público o privado");
     }
     private PostUpdateRequestDto toUpdateDto(Post post) {
