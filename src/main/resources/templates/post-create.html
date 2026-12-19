@@ -38,9 +38,6 @@
                 <input id="audioUrl" type="text" th:field="*{audioUrl}" maxlength="500" style="margin-bottom:0;" th:placeholder="#{post.audioPlaceholder}">
             </div>
 
-            <label for="durationInSeconds" th:text="#{post.durationSeconds}">Duración (segundos)</label>
-            <input id="durationInSeconds" type="number" th:field="*{durationInSeconds}" min="0" placeholder="180">
-
             <label for="visibility" th:text="#{post.visibility}">Visibilidad</label>
             <select id="visibility" th:field="*{visibility}">
                 <option th:value="${T(com.example.demo.Models.Visibility).PUBLIC}" th:text="#{visibility.public}">Público</option>

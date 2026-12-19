@@ -45,8 +45,13 @@
         <div class="audio-deck" th:if="${post.hasMedia}">
             <div class="audio-deck-head">
                 <strong style="color:var(--gold);letter-spacing:1px;" th:text="#{post.listenDemo}">Escucha la demo:</strong>
-                <span class="pill" th:if="${post.durationInSeconds != null}"
-                      th:text="#{post.duration(${post.durationInSeconds})}"></span>
+                <span class="pill" th:if="${post.mediaKind == 'YOUTUBE'}">YouTube</span>
+                <span class="pill" th:if="${post.mediaKind == 'SOUNDCLOUD'}">SoundCloud</span>
+                <span class="pill" th:if="${post.mediaKind == 'SPOTIFY'}">Spotify</span>
+                <span class="pill" th:if="${post.mediaKind == 'AUDIO' and post.audioUrl != null and #strings.startsWith(post.audioUrl, '/audio/uploads/')}"
+                      th:text="#{post.sourceLocalFile}">Archivo local subido</span>
+                <span class="pill" th:if="${post.mediaKind == 'AUDIO' and (post.audioUrl == null or !#strings.startsWith(post.audioUrl, '/audio/uploads/'))}"
+                      th:text="#{post.sourceAudioLink}">Audio directo</span>
             </div>
             <div th:replace="~{fragments :: mediaPlayer(${post})}"></div>
         </div>
