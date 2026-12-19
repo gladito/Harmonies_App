@@ -21,11 +21,13 @@ public class CommunityController {
     private final CommunityService c;
     private final PostService posts;
     private final AvatarStorageService avatars;
+    private final AudioStorageService audios;
 
-    public CommunityController(CommunityService c, PostService posts, AvatarStorageService avatars) {
+    public CommunityController(CommunityService c, PostService posts, AvatarStorageService avatars, AudioStorageService audios) {
         this.c = c;
         this.posts = posts;
         this.avatars = avatars;
+        this.audios = audios;
     }
 
     private Long actor(HttpSession s) {
@@ -41,6 +43,19 @@ public class CommunityController {
         }
         return ResponseEntity.ok()
                 .contentType(avatars.mediaTypeFor(filename))
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
+                .body(new FileSystemResource(file));
+    }
+
+    @GetMapping("/audio/uploads/{filename:.+}")
+    @ResponseBody
+    public ResponseEntity<Resource> serveAudio(@PathVariable String filename) {
+        Path file = audios.resolveStoredAudio(filename);
+        if (file == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(audios.mediaTypeFor(filename))
                 .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
                 .body(new FileSystemResource(file));
     }
@@ -203,8 +218,20 @@ public class CommunityController {
     }
 
     @PostMapping("/bands/{id}/posts")
-    public String post(@PathVariable Long id, @ModelAttribute PostCreateRequestDto request, HttpSession s) {
-        var p = posts.createBandPost(id, actor(s), request);
-        return "redirect:/posts/" + p.getId();
+    public String post(@PathVariable Long id,
+                       @ModelAttribute PostCreateRequestDto request,
+                       @RequestParam(value = "audioFile", required = false) MultipartFile audioFile,
+                       HttpSession s,
+                       RedirectAttributes ra) {
+        try {
+            if (audioFile != null && !audioFile.isEmpty()) {
+                request.setAudioUrl(audios.storeAudio("band", id, audioFile));
+            }
+            var p = posts.createBandPost(id, actor(s), request);
+            return "redirect:/posts/" + p.getId();
+        } catch (RuntimeException ex) {
+            ra.addFlashAttribute("message", ex.getMessage());
+            return "redirect:/bands/" + id;
+        }
     }
 }

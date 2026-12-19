@@ -23,6 +23,15 @@ public class CommunityErrors {
         a.addFlashAttribute("message", msg);
         return "redirect:/home";
     }
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public String tooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex, HttpServletRequest req, RedirectAttributes a){
+        String msg = "El archivo supera el tamaño máximo permitido de 20 MB.";
+        logError(req, "MAX_UPLOAD_SIZE", msg);
+        a.addFlashAttribute("message", msg);
+        a.addFlashAttribute("createError", msg);
+        a.addFlashAttribute("updateError", msg);
+        return "redirect:/home";
+    }
     private void logError(HttpServletRequest req, String errorCode, String message) {
         try {
             HttpSession session = req != null ? req.getSession(false) : null;

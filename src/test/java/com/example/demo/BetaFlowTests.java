@@ -655,4 +655,93 @@ class BetaFlowTests {
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("open.spotify.com/embed/track/4PTG3Z6ehGkBFwjybzWkR8")));
     }
+
+    @Test void localAudioUploadWorksInPersonalEditAndBandPosts()throws Exception{
+        var session=login(alice);
+        Long bandId=createBand();
+        byte[] sampleBytes="ID3-demo-audio-payload".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var mp3File=new org.springframework.mock.web.MockMultipartFile(
+                "audioFile","demo-ensayo.mp3","audio/mpeg",sampleBytes);
+
+        // 1. Subir MP3 local al crear un post personal
+        var createRes=mvc.perform(multipart("/posts").file(mp3File)
+                .param("title","Demo local MP3")
+                .param("description","Grabado en casa")
+                .param("visibility","PUBLIC")
+                .session(session).with(csrf()))
+            .andExpect(status().is3xxRedirection())
+            .andReturn().getResponse();
+        String postPath=createRes.getRedirectedUrl();
+        assertNotNull(postPath);
+        assertTrue(postPath.startsWith("/posts/"));
+        Long postId=Long.parseLong(postPath.substring("/posts/".length()));
+
+        var detail=posts.getPostDetail(postId,alice.getId()).orElseThrow();
+        assertNotNull(detail.getAudioUrl());
+        assertTrue(detail.getAudioUrl().startsWith("/audio/uploads/"));
+        assertTrue(detail.getAudioUrl().endsWith(".mp3"));
+        assertEquals("AUDIO",detail.getMediaKind());
+
+        String firstStoredFilename=detail.getAudioUrl().substring("/audio/uploads/".length());
+        String secondStoredFilename=null;
+        try {
+            // El endpoint público sirve los bytes con Content-Type audio/mpeg y la vista renderiza <audio>
+            mvc.perform(get(detail.getAudioUrl()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type","audio/mpeg"))
+                .andExpect(content().bytes(sampleBytes));
+
+            mvc.perform(get("/posts/"+postId).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<audio")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(detail.getAudioUrl())));
+
+            // 2. Publicar WAV local desde una banda
+            var wavFile=new org.springframework.mock.web.MockMultipartFile(
+                    "audioFile","banda-jam.wav","audio/wav",sampleBytes);
+            var bandRes=mvc.perform(multipart("/bands/"+bandId+"/posts").file(wavFile)
+                    .param("title","Jam de Banda WAV")
+                    .param("description","Toma en vivo")
+                    .param("visibility","PUBLIC")
+                    .session(session).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse();
+            String bandPostPath=bandRes.getRedirectedUrl();
+            assertNotNull(bandPostPath);
+            Long bandPostId=Long.parseLong(bandPostPath.substring("/posts/".length()));
+            var bandDetail=posts.getPostDetail(bandPostId,alice.getId()).orElseThrow();
+            assertTrue(bandDetail.getAudioUrl().startsWith("/audio/uploads/"));
+            assertTrue(bandDetail.getAudioUrl().endsWith(".wav"));
+            secondStoredFilename=bandDetail.getAudioUrl().substring("/audio/uploads/".length());
+
+            // 3. Quitar audio desde editar publicación
+            mvc.perform(multipart("/posts/"+postId+"/edit")
+                    .param("title","Demo local sin audio")
+                    .param("description","Editado")
+                    .param("audioUrl",detail.getAudioUrl())
+                    .param("removeAudio","true")
+                    .param("visibility","PUBLIC")
+                    .session(session).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/posts/"+postId));
+            var afterRemove=posts.getPostDetail(postId,alice.getId()).orElseThrow();
+            assertNull(afterRemove.getAudioUrl());
+            assertFalse(afterRemove.isHasMedia());
+
+            // 4. Rechazar extensiones no permitidas (.exe)
+            var badFile=new org.springframework.mock.web.MockMultipartFile(
+                    "audioFile","virus.exe","application/octet-stream",sampleBytes);
+            mvc.perform(multipart("/posts").file(badFile)
+                    .param("title","Intento invalido")
+                    .param("visibility","PUBLIC")
+                    .session(session).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/posts/new"));
+        } finally {
+            try { java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get("data","audio",firstStoredFilename)); } catch (Exception ignored) {}
+            if (secondStoredFilename != null) {
+                try { java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get("data","audio",secondStoredFilename)); } catch (Exception ignored) {}
+            }
+        }
+    }
 }

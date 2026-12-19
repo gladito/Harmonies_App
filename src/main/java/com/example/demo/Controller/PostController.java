@@ -3,6 +3,7 @@ package com.example.demo.Controller;
 import com.example.demo.Dtos.Comments.CommentCreateRequestDto;
 import com.example.demo.Dtos.Posts.PostCreateRequestDto;
 import com.example.demo.Dtos.Posts.PostUpdateRequestDto;
+import com.example.demo.Services.AudioStorageService;
 import com.example.demo.Services.CommentService;
 import com.example.demo.Services.PostService;
 import jakarta.servlet.http.HttpSession;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
@@ -22,13 +25,16 @@ public class PostController {
     private final PostService postService;
     private final CommentService commentService;
     private final com.example.demo.Services.CommunityService communityService;
+    private final AudioStorageService audioStorageService;
 
     public PostController(PostService postService,
                           CommentService commentService,
-                          com.example.demo.Services.CommunityService communityService) {
+                          com.example.demo.Services.CommunityService communityService,
+                          AudioStorageService audioStorageService) {
         this.postService = postService;
         this.commentService = commentService;
         this.communityService = communityService;
+        this.audioStorageService = audioStorageService;
     }
 
     @GetMapping("/new")
@@ -45,6 +51,7 @@ public class PostController {
 
     @PostMapping
     public String createPost(@ModelAttribute("postForm") PostCreateRequestDto postForm,
+                             @RequestParam(value = "audioFile", required = false) MultipartFile audioFile,
                              HttpSession session,
                              RedirectAttributes redirectAttributes) {
         Long userId = (Long) session.getAttribute("userId");
@@ -52,6 +59,9 @@ public class PostController {
             return "redirect:/login";
         }
         try {
+            if (audioFile != null && !audioFile.isEmpty()) {
+                postForm.setAudioUrl(audioStorageService.storeAudio("user", userId, audioFile));
+            }
             var post = postService.createPost(userId, postForm);
             redirectAttributes.addFlashAttribute("createSuccess", "Tu publicación fue compartida con la comunidad.");
             return "redirect:/posts/" + post.getId();
@@ -89,6 +99,8 @@ public class PostController {
     @PostMapping("/{postId}/edit")
     public String updatePost(@PathVariable Long postId,
                              @ModelAttribute("postForm") PostUpdateRequestDto postForm,
+                             @RequestParam(value = "audioFile", required = false) MultipartFile audioFile,
+                             @RequestParam(value = "removeAudio", defaultValue = "false") boolean removeAudio,
                              HttpSession session,
                              RedirectAttributes redirectAttributes) {
         Long userId = (Long) session.getAttribute("userId");
@@ -96,6 +108,11 @@ public class PostController {
             return "redirect:/login";
         }
         try {
+            if (audioFile != null && !audioFile.isEmpty()) {
+                postForm.setAudioUrl(audioStorageService.storeAudio("user", userId, audioFile));
+            } else if (removeAudio) {
+                postForm.setAudioUrl(null);
+            }
             postService.updatePost(postId, userId, postForm);
             redirectAttributes.addFlashAttribute("postSuccess", "Tu publicación se actualizó correctamente.");
             return "redirect:/posts/" + postId;

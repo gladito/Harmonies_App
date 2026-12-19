@@ -15,7 +15,7 @@
     <iframe th:src="${item.embedUrl}" title="Spotify player" loading="lazy"
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
   </div>
-  <audio th:if="${item.mediaKind == 'AUDIO'}" controls preload="none" th:src="${item.embedUrl}"
+  <audio th:if="${item.mediaKind == 'AUDIO'}" controls preload="metadata" th:src="${item.embedUrl}"
          th:text="#{audio.unsupported}">Tu navegador no puede reproducir este audio.</audio>
   <a th:if="${item.audioUrl != null and !#strings.startsWith(item.audioUrl, '/')}"
      class="media-ext-link" th:href="${item.audioUrl}" target="_blank" rel="noopener noreferrer"

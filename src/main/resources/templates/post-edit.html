@@ -18,7 +18,7 @@
     </section>
 
     <section class="card">
-        <form th:action="@{|/posts/${postId}/edit|}" th:object="${postForm}" method="post">
+        <form th:action="@{|/posts/${postId}/edit|}" th:object="${postForm}" method="post" enctype="multipart/form-data">
             <label for="title" th:text="#{band.title}">Título</label>
             <input id="title" type="text" th:field="*{title}" maxlength="120" required>
 
@@ -28,9 +28,28 @@
             <label for="description" th:text="#{band.description}">Descripción</label>
             <textarea id="description" th:field="*{description}" maxlength="500"></textarea>
 
-            <label for="audioUrl" th:text="#{post.audioUrl}">Enlace de canción (opcional)</label>
-            <small class="muted" style="display:block;margin-bottom:4px;" th:text="#{post.audioHelp}">Podés pegar un link de YouTube, SoundCloud, Spotify o audio directo (.mp3/.wav), o dejarlo vacío para publicar solo texto.</small>
-            <input id="audioUrl" type="text" th:field="*{audioUrl}" maxlength="500" th:placeholder="#{post.audioPlaceholder}">
+            <div style="border:1px solid #393220;border-radius:6px;padding:14px 16px;margin:8px 0 16px;background:#0d0d0d;">
+                <div th:if="${!#strings.isEmpty(postForm.audioUrl) and #strings.startsWith(postForm.audioUrl, '/audio/uploads/')}" style="margin-bottom:12px;">
+                    <span class="pill" style="display:inline-block;margin-bottom:6px;">
+                        <span th:text="#{post.audioCurrentFile}">Canción cargada actualmente en el servidor:</span>
+                        <strong th:text="${#strings.replace(postForm.audioUrl, '/audio/uploads/', '')}">track.mp3</strong>
+                    </span>
+                    <audio controls preload="metadata" th:src="${postForm.audioUrl}" style="margin:6px 0;"></audio>
+                </div>
+
+                <label for="audioFile" th:text="#{post.audioFileLabel}">Subir archivo de música local (opcional: MP3, WAV, OGG o M4A · máx. 20 MB)</label>
+                <small class="muted" style="display:block;margin-bottom:4px;" th:text="#{post.audioFileHelp}">Si elegís un archivo desde tu compu o celular, tendrá prioridad sobre el enlace externo.</small>
+                <input id="audioFile" type="file" name="audioFile" accept=".mp3,.wav,.ogg,.m4a,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a">
+
+                <label for="audioUrl" th:text="#{post.audioUrl}">O pegar enlace externo de canción (opcional)</label>
+                <small class="muted" style="display:block;margin-bottom:4px;" th:text="#{post.audioHelp}">Podés pegar un link de YouTube, SoundCloud, Spotify o audio directo (.mp3/.wav), o dejar ambos vacíos para publicar solo texto.</small>
+                <input id="audioUrl" type="text" th:field="*{audioUrl}" maxlength="500" th:placeholder="#{post.audioPlaceholder}">
+
+                <label th:if="${!#strings.isEmpty(postForm.audioUrl)}" style="margin-top:4px;">
+                    <input type="checkbox" name="removeAudio" value="true">
+                    <span th:text="#{post.audioRemove}">Quitar canción actual de esta publicación</span>
+                </label>
+            </div>
 
             <label for="durationInSeconds" th:text="#{post.durationSeconds}">Duración (segundos)</label>
             <input id="durationInSeconds" type="number" th:field="*{durationInSeconds}" min="0" placeholder="180">

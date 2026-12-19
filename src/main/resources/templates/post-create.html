@@ -18,7 +18,7 @@
     </section>
 
     <section class="card">
-        <form th:action="@{/posts}" th:object="${postForm}" method="post">
+        <form th:action="@{/posts}" th:object="${postForm}" method="post" enctype="multipart/form-data">
             <label for="title" th:text="#{band.title}">Título</label>
             <input id="title" type="text" th:field="*{title}" maxlength="120" placeholder="Ej. Synthwave Jam #3" required>
 
@@ -28,9 +28,15 @@
             <label for="description" th:text="#{band.description}">Descripción</label>
             <textarea id="description" th:field="*{description}" maxlength="500"></textarea>
 
-            <label for="audioUrl" th:text="#{post.audioUrl}">Enlace de canción (opcional)</label>
-            <small class="muted" style="display:block;margin-bottom:4px;" th:text="#{post.audioHelp}">Podés pegar un link de YouTube, SoundCloud, Spotify o audio directo (.mp3/.wav), o dejarlo vacío para publicar solo texto.</small>
-            <input id="audioUrl" type="text" th:field="*{audioUrl}" maxlength="500" th:placeholder="#{post.audioPlaceholder}">
+            <div style="border:1px solid #393220;border-radius:6px;padding:14px 16px;margin:8px 0 16px;background:#0d0d0d;">
+                <label for="audioFile" th:text="#{post.audioFileLabel}">Subir archivo de música local (opcional: MP3, WAV, OGG o M4A · máx. 20 MB)</label>
+                <small class="muted" style="display:block;margin-bottom:4px;" th:text="#{post.audioFileHelp}">Si elegís un archivo desde tu compu o celular, tendrá prioridad sobre el enlace externo.</small>
+                <input id="audioFile" type="file" name="audioFile" accept=".mp3,.wav,.ogg,.m4a,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a">
+
+                <label for="audioUrl" th:text="#{post.audioUrl}">O pegar enlace externo de canción (opcional)</label>
+                <small class="muted" style="display:block;margin-bottom:4px;" th:text="#{post.audioHelp}">Podés pegar un link de YouTube, SoundCloud, Spotify o audio directo (.mp3/.wav), o dejar ambos vacíos para publicar solo texto.</small>
+                <input id="audioUrl" type="text" th:field="*{audioUrl}" maxlength="500" style="margin-bottom:0;" th:placeholder="#{post.audioPlaceholder}">
+            </div>
 
             <label for="durationInSeconds" th:text="#{post.durationSeconds}">Duración (segundos)</label>
             <input id="durationInSeconds" type="number" th:field="*{durationInSeconds}" min="0" placeholder="180">

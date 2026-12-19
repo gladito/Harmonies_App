@@ -18,8 +18,8 @@ RUN gradle bootJar -x test --no-daemon \
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 
-# Directorios escribibles para la base H2 portable (perfil demo) y avatares subidos
-RUN mkdir -p /app/data/avatars
+# Directorios escribibles para la base H2 portable (perfil demo), avatares y audios locales subidos
+RUN mkdir -p /app/data/avatars /app/data/audio
 
 COPY --from=build /workspace/extracted/lib ./lib
 COPY --from=build /workspace/extracted/harmony.jar ./harmony.jar

@@ -232,13 +232,13 @@ public class PostService {
     private void validatePost(String title,String description,String url,Integer duration,Visibility visibility) {
         if(title.length()>120 || description!=null && description.length()>500 || duration!=null && duration<0)
             throw new IllegalArgumentException("Revisá título, descripción y duración");
-        if(url != null && !url.isBlank() && !"/demo-tone.wav".equals(url)) {
+        if(url != null && !url.isBlank() && !"/demo-tone.wav".equals(url) && !AudioStorageService.isValidInternalAudioUrl(url)) {
             try {
                 var uri=java.net.URI.create(url);
                 if(!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null || url.length()>500)
                     throw new IllegalArgumentException();
             } catch(RuntimeException ex) {
-                throw new IllegalArgumentException("Usá un enlace HTTPS válido (YouTube, SoundCloud, Spotify o audio directo) de hasta 500 caracteres");
+                throw new IllegalArgumentException("Subí un archivo MP3/WAV/OGG/M4A o usá un enlace HTTPS válido (YouTube, SoundCloud, Spotify o audio directo) de hasta 500 caracteres");
             }
         }
         if(visibility==Visibility.FOLLOWERS)throw new IllegalArgumentException("Por ahora elegí público o privado");
